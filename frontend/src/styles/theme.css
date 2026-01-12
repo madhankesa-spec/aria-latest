@@ -1,0 +1,18 @@
+:root {
+  /* Minimal neutral colors only */
+  --aria-surface: #ffffff;
+  --aria-border: #e2e8f0;
+  
+  /* Typography */
+  --aria-font-sans: "Nunito Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Telugu", "Apple Color Emoji", "Segoe UI Emoji";
+}
+
+html,
+body {
+  font-family: var(--aria-font-sans);
+  background: #f0f0f0;
+  color: #333;
+  margin: 0;
+  padding: 0;
+}

@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+nltk
+prisma
+deep-translator
+
+# OpenRouter API for DeepSeek R1 (free tier)
+requests>=2.31.0
+google-generativeai
+

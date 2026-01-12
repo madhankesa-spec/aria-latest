@@ -1,0 +1,18 @@
+# Optional: Render Blueprint (works if you deploy as a single Docker web service)
+# https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: aria
+    env: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: 10000
+      # Backend env vars (set these in Render dashboard if secrets)
+      # - key: DATABASE_URL
+      #   sync: false
+      # - key: TRANSLATION_API_ENABLE
+      #   value: "true"
