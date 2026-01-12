@@ -5,42 +5,53 @@ FROM node:20-alpine AS frontend_build
 
 WORKDIR /app/frontend
 
-# Install dependencies needed for build
 COPY frontend/package*.json ./
 RUN npm ci
 
-# Copy source and build
 COPY frontend/ ./
 RUN npm run build
 
 # ==========================================
-# Stage 2: Backend & Runtime
+# Stage 2: Backend & Runtime (Ubuntu Based)
 # ==========================================
-FROM python:3.11-slim AS runtime
+FROM ubuntu:22.04 AS runtime
 
-# Set environment variables
-ENV PYTHONDONTWRITEBYTECODE=1 \
+# Avoid prompts during package installation
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    # Prisma C++ binary targets
-    PRISMA_CLI_BINARY_TARGETS="debian-openssl-3.0.x,native" \
-    PORT=10000
+    PORT=10000 \
+    PRISMA_CLI_BINARY_TARGETS="debian-openssl-3.0.x,native"
 
-WORKDIR /app/backend
+WORKDIR /app
 
-# Install System Dependencies
+# Install System Components
+# - python3, python3-pip, python3-venv: Python runtime
 # - nginx: Reverse proxy
 # - supervisor: Process manager
-# - build-essential, libssl-dev: C++ compilation tools for Prisma
-# - curl: Healthchecks/Utilities
+# - build-essential, libssl-dev: For compiling dependencies
+# - curl: Utilities
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    python3-pip \
+    python3-venv \
     nginx \
     supervisor \
     build-essential \
     libssl-dev \
     curl \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python Dependencies
+# Create and Activate Virtual Environment
+# This ensures we don't conflict with system python packages
+ENV VIRTUAL_ENV=/app/venv
+RUN python3 -m venv $VIRTUAL_ENV
+ENV PATH="$VIRTUAL_ENV/bin:$PATH"
+
+WORKDIR /app/backend
+
+# Install Python Requirements
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
@@ -49,26 +60,26 @@ RUN pip install --no-cache-dir --upgrade pip && \
 COPY backend/ .
 
 # Generate Prisma Client
-# This requires schema.prisma to be present in /app/backend/prisma/
 RUN prisma generate
 
 # ==========================================
-# Configuration & Final Setup
+# Configuration & Setup
 # ==========================================
 WORKDIR /app
 
-# Copy Frontend Build from Stage 1 -> Nginx Web Root
+# Copy Frontend Build
 COPY --from=frontend_build /app/frontend/dist /usr/share/nginx/html
 
-# Copy Nginx Configuration
-COPY nginx.conf /etc/nginx/nginx.conf
+# Clean default Nginx config
+RUN rm -f /etc/nginx/sites-enabled/default
 
-# Copy Supervisor Configuration
+# Copy Configuration Files
+COPY nginx.conf /etc/nginx/nginx.conf
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
-# Expose the port (Render uses $PORT, we default to 10000)
+# Expose Port
 EXPOSE 10000
 
 # Start Supervisor
-# We use sed to replace ${PORT} in nginx.conf at runtime with the actual environment variable
+# We use sed to substitute $PORT in nginx.conf before starting
 CMD ["/bin/sh", "-c", "sed -i \"s/\\${PORT}/${PORT}/g\" /etc/nginx/nginx.conf && /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf"]
