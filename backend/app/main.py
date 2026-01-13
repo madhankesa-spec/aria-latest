@@ -230,6 +230,7 @@ async def chat_query(body: ChatQueryIn):
         if not rows:
             return ChatQueryOut(reply=_no_addresses_text(body.lang, intent.value), type="empty")
 
+        reply = f"Addresses for '{intent.value}'."
         if translation_enabled() and body.lang and body.lang != "en":
             reply = await translate_text(text=reply, source="en", target=body.lang)
         return ChatQueryOut(reply=reply, type="grid", title="Addresses", payload={"kind": "addresses", "rows": rows})
